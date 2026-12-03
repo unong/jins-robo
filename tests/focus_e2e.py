@@ -95,6 +95,28 @@ async def main():
         resumed = await page.locator('#focus:not(.hidden) #fTime').count()
         await page.click('#fStop'); await page.click('#fStop'); await page.wait_for_timeout(300)
 
+        # 타이머 중 질문하러 가기: 작은 버튼으로 접히고 시간은 계속 흐름
+        await page.click('[data-act=focusOpen] >> nth=0')
+        await page.click('#focus [data-act=focusStart][data-min="10"]'); await page.wait_for_timeout(400)
+        await page.click('#focus [data-act=focusAsk]'); await page.wait_for_timeout(400)
+        on_ask = await page.locator('#msgs').count()
+        chip1 = await page.inner_text('#fMini')
+        await page.clock.fast_forward('02:00'); await page.wait_for_timeout(700)
+        chip2 = await page.inner_text('#fMini')
+        await page.screenshot(path=f'{OUT}/f6_ask_with_chip.png')
+        await page.click('#fMini'); await page.wait_for_timeout(400)
+        back_time = await page.inner_text('#fTime')
+        await page.click('#focus [data-act=focusAsk]'); await page.wait_for_timeout(300)
+        await page.clock.fast_forward('09:00'); await page.wait_for_timeout(800)
+        chip3 = await page.inner_text('#fMini'); chip_done = await page.locator('#fMini.done').count()
+        await page.screenshot(path=f'{OUT}/f7_done_chip.png')
+        await page.click('#fMini'); await page.wait_for_timeout(400)
+        done2 = await page.inner_text('#focus h1')
+        await page.click('#focus [data-act=focusClose]'); await page.wait_for_timeout(300)
+        chip_gone = await page.locator('#fMini.hidden').count()
+        print('ask from timer:', on_ask == 1, '|', chip1, '->', chip2, '| back on timer:', back_time)
+        print('finish while asking:', chip3, chip_done == 1, done2, '| chip hidden after close:', chip_gone == 1)
+
         # 부모 기록에 남는지
         await page.click('#lockBtn'); await pin(page)
         await page.click('[data-act=ptab][data-t=rec]')

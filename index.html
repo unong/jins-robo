@@ -293,6 +293,10 @@ details summary{cursor:pointer;font-weight:700;margin:10px 0}
 @keyframes bubble{from{transform:scale(.6);opacity:0}}
 .focus.paused .wheel,.focus.paused .ava{animation-play-state:paused}
 .fCtl{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+.fMini{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:8px;background:var(--ink);color:#fff;border:3px solid #fff;border-radius:999px;padding:8px 18px;font-size:20px;box-shadow:3px 3px 0 rgba(0,0,0,.35);max-width:min(560px,62vw);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:bubble .4s ease-out}
+.fMini.hidden{display:none}
+.fMini.done{background:var(--green)}
+.fMini b{font-family:Jua,sans-serif;font-weight:400;font-variant-numeric:tabular-nums}
 @media (max-width:600px){.fOpts{grid-template-columns:repeat(2,minmax(0,1fr))}.fBubble{font-size:19px}}
 @media (max-width:900px){
  .today{grid-template-columns:minmax(0,1fr)}
@@ -327,6 +331,7 @@ details summary{cursor:pointer;font-weight:700;margin:10px 0}
   </nav>
 </div>
 <div id="focus" class="focus hidden" role="dialog" aria-modal="true" aria-label="집중 타이머"></div>
+<button id="fMini" class="fMini hidden" data-act="focusBack" aria-live="polite"></button>
 <div id="modal" class="modal hidden" role="dialog" aria-modal="true"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="fileCam" accept="image/*" capture="environment" hidden>
@@ -812,7 +817,9 @@ async function wake(on){try{if(on){if('wakeLock' in navigator&&!WL){WL=await nav
 function focusMinutes(d){let t=0;for(const l of S.focusLog||[])if(dkey(new Date(l.at))===d)t+=l.secs||0;return Math.floor(t/60)}
 function fLog(F,done,secs){S.focusLog=S.focusLog||[];S.focusLog.unshift({key:F.key,title:F.title,mins:F.mins,secs,done,at:Date.now()});if(S.focusLog.length>400)S.focusLog.length=400}
 function focusShow(html,cls){const f=$('#focus');f.className='focus'+(cls?' '+cls:'');f.innerHTML=html}
-function focusHide(){const f=$('#focus');f.className='focus hidden';f.innerHTML='';clearInterval(fTimer);fTimer=null;FV=null;wake(false)}
+function focusHide(){const f=$('#focus');f.className='focus hidden';f.innerHTML='';miniHide();clearInterval(fTimer);fTimer=null;FV=null;wake(false)}
+function miniHide(){const m=$('#fMini');m.className='fMini hidden';m.innerHTML=''}
+function miniShow(){const F=S.focus,m=$('#fMini');if(FV&&FV.mode==='doneMini'){m.className='fMini done';m.innerHTML=`🏁 <b>집중 완료!</b> 눌러서 인증하기`;return}if(!F)return miniHide();m.className='fMini';m.innerHTML=`🚗 <b>${mmss(fLeft(F))}</b> ${esc(F.title)} · 눌러서 돌아가기`}
 function carG(){const wh=x=>`<g transform="translate(${x} 7)"><g class="wheel"><circle r="6.5" fill="#2A2F45" stroke="#1B2340" stroke-width="2"/><path d="M-4 0h8M0 -4v8" stroke="#C9D2E6" stroke-width="2"/></g></g>`;return `<g id="fCar"><g transform="translate(150 32)"><rect x="-24" y="-11" width="48" height="17" rx="7" fill="#FF4D3D" stroke="#1B2340" stroke-width="2.5"/><path d="M-11 -11 L-6 -20 L9 -20 L14 -11Z" fill="#CFE3FF" stroke="#1B2340" stroke-width="2.2"/><rect x="18" y="-7" width="5" height="4" rx="1.5" fill="#FFE14D"/>${wh(-13)}${wh(13)}</g></g>`}
 function flagG(){let r='<rect x="145" y="14" width="10" height="36" fill="#fff" stroke="#1B2340" stroke-width="1.5"/>';for(let y=0;y<6;y++)for(let x=0;x<2;x++)if((x+y)%2===0)r+=`<rect x="${145+x*5}" y="${14+y*6}" width="5" height="6" fill="#1B2340"/>`;return r}
 function focusPickHTML(){const last=S.settings.focusMins||15;return `<div class="fTop"><span class="tag">⏱️ 집중 타이머</span><h1>${esc(FV.title)}</h1><p class="fLead">몇 분 동안 집중할까?</p></div>
@@ -821,18 +828,18 @@ function focusPickHTML(){const last=S.settings.focusMins||15;return `<div class=
 function focusRunHTML(F){return `<div class="fTop"><span class="tag">⏱️ ${F.mins}분 집중</span><h1>${esc(F.title)}</h1></div>
 <div class="fStage"><svg viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="118" fill="none" stroke="#2B3554" stroke-width="36"/><circle cx="150" cy="150" r="118" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="9 11" opacity=".55"/><circle id="fArc" cx="150" cy="150" r="118" fill="none" stroke="#FFC83D" stroke-width="36" stroke-dasharray="${RC.toFixed(1)}" stroke-dashoffset="${RC.toFixed(1)}" transform="rotate(-90 150 150)" opacity=".9"/>${flagG()}${carG()}</svg><div class="fCenter"><div class="fTime" id="fTime" role="timer">${mmss(fLeft(F))}</div><div class="fSub" id="fSub">${F.paused?'멈춤':'남은 시간'}</div></div></div>
 <div class="fBot">${botAvatar(84)}<div class="fBubble" id="fBubble" aria-live="polite"></div></div>
-<div class="fCtl"><button class="btn y big" data-act="focusPause" id="fPause">${F.paused?'▶ 다시 시작':'⏸ 잠깐 쉬기'}</button><button class="btn big" data-act="focusStop" id="fStop">그만할래</button></div>`}
+<div class="fCtl"><button class="btn b big" data-act="focusAsk">💬 생각봇에게 질문</button><button class="btn y big" data-act="focusPause" id="fPause">${F.paused?'▶ 다시 시작':'⏸ 잠깐 쉬기'}</button><button class="btn big" data-act="focusStop" id="fStop">그만할래</button></div>`}
 function focusDoneHTML(){const d=dkey(),m=todayMissions(d).find(x=>x.key===FV.key),open=!!m&&!(S.done[d]&&S.done[d][m.key]),a=[];if(open&&m.proof!=='parent')a.push(`<button class="btn y big" data-act="focusProofPhoto">📷 사진으로 인증</button>`);if(open&&m.proof!=='photo')a.push(`<button class="btn big" data-act="focusProofParent">🔐 어른 확인</button>`);
  return `<div class="fTop"><div class="bigIcon">🏁</div><h1>집중 완료!</h1><p class="fLead">${FV.mins}분 동안 「${esc(FV.title)}」에 집중했어. 정말 멋져!</p></div><div class="fDoneArt">${botAvatar(110)}</div>${open?'<p class="fLead">이제 인증하고 스티커를 받자!</p>':''}<div class="fCtl">${a.join('')}<button class="btn big" data-act="focusClose">${open?'나중에 할래':'닫기'}</button></div>`}
 function fSay(t){const b=$('#fBubble');if(!b)return;if(S.focus)S.focus.lastMsg=Date.now();b.textContent=t;b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop')}
-function fTick(){const F=S.focus;if(!F||!FV||FV.mode!=='run')return;const t=$('#fTime');if(!t)return;const total=F.mins*60000,left=fLeft(F),frac=Math.min(1,1-left/total);
+function fTick(){const F=S.focus;if(!F||!FV)return;if(FV.mode==='mini'){if(fLeft(F)<=0)return focusFinish();return miniShow()}if(FV.mode!=='run')return;const t=$('#fTime');if(!t)return;const total=F.mins*60000,left=fLeft(F),frac=Math.min(1,1-left/total);
  t.textContent=mmss(left);$('#fArc').style.strokeDashoffset=(RC*(1-frac)).toFixed(1);$('#fCar').style.transform=`rotate(${(360*frac).toFixed(2)}deg)`;
  if(left<=0)return focusFinish();if(F.paused)return;const said=F.said||(F.said={});
  if(!said.half&&frac>=.5){said.half=1;fSay('벌써 반이나 왔어! 🏁')}
  else if(!said.last&&left<=60000){said.last=1;fSay('마지막 1분! 끝까지 달려! 💨')}
  else if(Date.now()-(F.lastMsg||0)>150000)fSay(FOCUS_MSG[Math.floor(Math.random()*FOCUS_MSG.length)])}
-function focusRun(msg){const F=S.focus;if(!F)return;FV={mode:'run',key:F.key,title:F.title};focusShow(focusRunHTML(F),F.paused?'paused':'');clearInterval(fTimer);fTimer=setInterval(fTick,500);fTick();if(!S.focus)return;fSay(msg||(F.paused?'잠깐 쉬는 중이야. 준비되면 ▶ 다시 시작!':'다시 왔구나! 계속 달려 보자 🚗'));if(!F.paused)wake(true)}
-function focusFinish(){const F=S.focus;if(!F)return;clearInterval(fTimer);fTimer=null;fLog(F,true,F.mins*60);S.focus=null;save();wake(false);FV={mode:'done',key:F.key,title:F.title,mins:F.mins};focusShow(focusDoneHTML());SND.goal();confetti(90);render()}
+function focusRun(msg){const F=S.focus;if(!F)return;miniHide();FV={mode:'run',key:F.key,title:F.title};focusShow(focusRunHTML(F),F.paused?'paused':'');clearInterval(fTimer);fTimer=setInterval(fTick,500);fTick();if(!S.focus)return;fSay(msg||(F.paused?'잠깐 쉬는 중이야. 준비되면 ▶ 다시 시작!':'다시 왔구나! 계속 달려 보자 🚗'));if(!F.paused)wake(true)}
+function focusFinish(){const F=S.focus;if(!F)return;const folded=FV&&FV.mode==='mini';clearInterval(fTimer);fTimer=null;fLog(F,true,F.mins*60);S.focus=null;save();wake(false);FV={mode:folded?'doneMini':'done',key:F.key,title:F.title,mins:F.mins};if(folded){miniShow();toast('집중 시간이 끝났어! 위의 초록 버튼을 눌러 인증하자')}else{focusShow(focusDoneHTML());render()}SND.goal();confetti(90)}
 
 /* ---------- 버튼 동작 ---------- */
 const ACT={
@@ -852,6 +859,8 @@ const ACT={
  focusPause(){const F=S.focus;if(!F)return;if(F.paused){F.endAt=Date.now()+F.left;F.paused=false;$('#focus').classList.remove('paused');wake(true);fSay('다시 출발! 🚗')}else{F.left=fLeft(F);F.paused=true;$('#focus').classList.add('paused');wake(false);fSay('잠깐 쉬는 중이야. 준비되면 ▶ 다시 시작!')}save();$('#fPause').textContent=F.paused?'▶ 다시 시작':'⏸ 잠깐 쉬기';$('#fSub').textContent=F.paused?'멈춤':'남은 시간'},
  focusStop(){const F=S.focus;if(!F)return;if(!fStopArm){$('#fStop').textContent='정말 그만할까? 한 번 더';fStopArm=setTimeout(()=>{fStopArm=null;const b=$('#fStop');if(b)b.textContent='그만할래'},3000);return}clearTimeout(fStopArm);fStopArm=null;fLog(F,false,Math.round((F.mins*60000-fLeft(F))/1000));S.focus=null;save();focusHide();render();toast('괜찮아! 다음엔 끝까지 해 보자')},
  focusClose(){focusHide()},
+ focusAsk(){const F=S.focus;if(!F)return;FV={mode:'mini',key:F.key,title:F.title};const f=$('#focus');f.className='focus hidden';f.innerHTML='';miniShow();TAB='ask';PRACTICE=null;$('#view').innerHTML='';render();window.scrollTo(0,0);const t=$('#askInput');if(t)t.focus()},
+ focusBack(){if(FV&&FV.mode==='doneMini'){miniHide();FV.mode='done';focusShow(focusDoneHTML());render();return}if(S.focus)focusRun('다시 집중! 자동차가 기다리고 있었어 🚗')},
  focusProofPhoto(){const k=FV&&FV.key;focusHide();if(!k)return;filePurpose={kind:'proof',key:k};$('#fileCam').click()},
  focusProofParent(){const k=FV&&FV.key;focusHide();if(k)requirePin('어른 확인 (부모 비밀번호)',()=>complete(k,'parent'))},
  celeRobotOk(el){const r=S.built[+el.dataset.i],v=($('#rName')||{}).value;if(r&&v&&v.trim())r.name=v.trim().slice(0,14);save();closeModal();render()},
@@ -942,7 +951,7 @@ for(const id of['fileCam','filePick'])$('#'+id).addEventListener('change',async 
   else if(p.kind==='goalPhoto'){const c=await compress(files[0],800,.8);UI.goalPhoto=await putPhoto(c.data,'gift');render()}}
  catch(err){toast(err.message||'사진을 처리하지 못했어요')}});
 $('#fileJson').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{await importFile(f)}catch(err){toast(err.message||'파일을 읽지 못했어요')}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){flush();return}if(S.focus&&FV&&FV.mode==='run'){fTick();if(S.focus&&!S.focus.paused)wake(true)}if(!PARENT&&TAB==='today'&&!modalOpen())render()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){flush();return}if(S.focus&&FV&&(FV.mode==='run'||FV.mode==='mini')){fTick();if(S.focus&&!S.focus.paused)wake(true)}if(!PARENT&&TAB==='today'&&!modalOpen())render()});
 window.addEventListener('pagehide',flush);
 
 /* ---------- 시작 ---------- */
