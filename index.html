@@ -261,6 +261,39 @@ svg.car{width:100%;max-width:220px;margin:0 auto}
 details summary{cursor:pointer;font-weight:700;margin:10px 0}
 .errTxt{color:var(--red)}
 
+/* 집중 타이머 */
+.focus{position:fixed;inset:0;z-index:40;background-color:#1D4ED8;background-image:linear-gradient(rgba(255,255,255,.12) 1.5px,transparent 1.5px),linear-gradient(90deg,rgba(255,255,255,.12) 1.5px,transparent 1.5px);background-size:40px 40px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px,2.4vh,24px);padding:calc(16px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom));color:#fff;text-align:center;overflow:auto}
+.focus.hidden{display:none}
+.focus h1{text-shadow:2px 2px 0 var(--ink);max-width:900px}
+.focus .tag,.focus .btn{color:var(--ink)}
+.focus .btn.b,.focus .btn.r,.focus .btn.g{color:#fff}
+.fTop{display:flex;flex-direction:column;align-items:center;gap:8px}
+.fLead{font-family:Jua,sans-serif;font-size:22px;margin:0;text-shadow:1px 1px 0 var(--ink);max-width:720px}
+.focus .bigIcon{font-size:80px;line-height:1}
+.fOpts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;width:min(720px,100%)}
+.fOpt{border:3px solid var(--ink);border-radius:24px;background:var(--paper);color:var(--ink);box-shadow:5px 5px 0 var(--ink);padding:18px 8px;font-size:22px}
+.fOpt b{display:block;font-family:Jua,sans-serif;font-weight:400;font-size:60px;line-height:1}
+.fOpt.on{background:var(--yellow)}
+.fOpt:active{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--ink)}
+.fStage{position:relative;width:min(60vmin,430px);aspect-ratio:1}
+.fStage svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.fCenter{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.fTime{font-family:Jua,sans-serif;font-size:clamp(48px,11vmin,88px);line-height:1;text-shadow:3px 3px 0 var(--ink);font-variant-numeric:tabular-nums}
+.fSub{font-family:Jua,sans-serif;font-size:20px;opacity:.9}
+#fCar{transform-origin:150px 150px;transition:transform .5s linear}
+.wheel{transform-box:fill-box;transform-origin:center;animation:spin .55s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.fBot{display:flex;align-items:flex-end;gap:12px}
+.fBot .ava,.fDoneArt .ava{flex:none;animation:bob 1.6s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-8px)}}
+.focus .ava circle[fill="#7CF5FF"]{transform-box:fill-box;transform-origin:center;animation:blink 4s infinite}
+@keyframes blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.15)}}
+.fBubble{background:#fff;color:var(--ink);border:3px solid var(--ink);border-radius:20px 20px 20px 6px;padding:10px 18px;font-family:Jua,sans-serif;font-size:22px;max-width:min(520px,70vw);min-height:52px;box-shadow:4px 4px 0 var(--ink);text-align:left}
+.fBubble.pop{animation:bubble .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes bubble{from{transform:scale(.6);opacity:0}}
+.focus.paused .wheel,.focus.paused .ava{animation-play-state:paused}
+.fCtl{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+@media (max-width:600px){.fOpts{grid-template-columns:repeat(2,minmax(0,1fr))}.fBubble{font-size:19px}}
 @media (max-width:900px){
  .today{grid-template-columns:minmax(0,1fr)}
  svg.robot{max-height:300px}
@@ -293,6 +326,7 @@ details summary{cursor:pointer;font-weight:700;margin:10px 0}
     <button data-tab="hangar">🤖<span>격납고</span></button>
   </nav>
 </div>
+<div id="focus" class="focus hidden" role="dialog" aria-modal="true" aria-label="집중 타이머"></div>
 <div id="modal" class="modal hidden" role="dialog" aria-modal="true"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="fileCam" accept="image/*" capture="environment" hidden>
@@ -342,12 +376,12 @@ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 
 /* ---------- 저장소 ---------- */
 const DEF=()=>({v:1,
- settings:{childName:'',grade:2,pin:'',apiKey:'',proxyUrl:'',appToken:'',model:'claude-sonnet-5-5',qPerSticker:3,allDoneBonus:true,sound:true,autoSpeak:false},
+ settings:{childName:'',grade:2,pin:'',apiKey:'',proxyUrl:'',appToken:'',model:'claude-sonnet-5-5',qPerSticker:3,allDoneBonus:true,sound:true,autoSpeak:false,focusMins:15},
  goals:[],homework:{},done:{},bonus:{},
  stickers:{total:0,log:[]},
  robot:{design:0,parts:0,img:null,need:12,ratio:null,no:1},built:[],imgQueue:[],
  cards:[],cardNo:0,convos:[],qCounter:0,activeConvo:null,
- quizzes:{},usage:{inTok:0,outTok:0,calls:0}});
+ quizzes:{},focus:null,focusLog:[],usage:{inTok:0,outTok:0,calls:0}});
 const DB={db:null,ok:false,
  open(){return new Promise(res=>{try{const r=indexedDB.open('robot-base',1);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('kv'))d.createObjectStore('kv');if(!d.objectStoreNames.contains('photos'))d.createObjectStore('photos')};r.onsuccess=()=>{this.db=r.result;this.ok=true;res(true)};r.onerror=()=>res(false);r.onblocked=()=>res(false)}catch(e){res(false)}})},
  tx(store,mode,fn){return new Promise((res,rej)=>{if(!this.ok)return rej(new Error('저장소 없음'));try{const t=this.db.transaction(store,mode);const q=fn(t.objectStore(store));t.oncomplete=()=>res(q?q.result:undefined);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)}catch(e){rej(e)}})},
@@ -587,7 +621,7 @@ function finishQuiz(q,practice){
 function missionRow(m,r){
  const tag=m.kind==='goal'?`<span class="mt">🎯 ${esc(m.goal.title)}</span>`:`<span class="mt">📚 오늘 숙제</span>`;
  if(r)return `<div class="mission done"><div class="check">✓</div><div><div class="mtitle">${esc(m.title)}</div>${tag} · <span class="mt">${r.by==='photo'?'📷 사진 인증 완료':'🔐 어른 확인 완료'}</span></div>${r.photo?`<img class="thumb" data-photo="${esc(r.photo)}" data-act="photoView" alt="인증 사진">`:'<span></span>'}</div>`;
- const a=[];if(m.proof!=='parent')a.push(`<button class="btn y" data-act="proofPhoto" data-key="${esc(m.key)}">📷 사진으로 인증</button>`);if(m.proof!=='photo')a.push(`<button class="btn" data-act="proofParent" data-key="${esc(m.key)}">🔐 어른 확인</button>`);
+ const a=[`<button class="btn b" data-act="focusOpen" data-key="${esc(m.key)}">⏱️ 집중 타이머</button>`];if(m.proof!=='parent')a.push(`<button class="btn y" data-act="proofPhoto" data-key="${esc(m.key)}">📷 사진으로 인증</button>`);if(m.proof!=='photo')a.push(`<button class="btn" data-act="proofParent" data-key="${esc(m.key)}">🔐 어른 확인</button>`);
  return `<div class="mission"><div class="check"></div><div><div class="mtitle">${esc(m.title)}</div>${tag}</div><div class="mActs">${a.join('')}</div></div>`}
 function renderToday(){
  const d=dkey(),ms=todayMissions(d),done=S.done[d]||{},nDone=ms.filter(m=>done[m.key]).length,R=S.robot;
@@ -605,7 +639,7 @@ function renderToday(){
  </section>
  <section>
   ${goals.length?`<div class="panel"><h2>🎯 같이 정한 목표</h2><p class="note">목표의 할 일을 끝낼 때만 올라가요. 다 채우면 약속한 선물!</p>${goals.map(g=>{const c=g.count||0,left=Math.max(0,g.target-c);return `<div class="goal">${g.photo?`<img class="gift" data-photo="${esc(g.photo)}" data-act="photoView" alt="선물 사진">`:''}<div class="gInfo"><div class="gt"><b>${esc(g.title)}</b><span class="jua">${c} / ${g.target}</span></div><div class="bar sm"><i style="width:${Math.min(100,c/g.target*100)}%"></i></div><p class="reward">${g.reward?`🎁 ${esc(g.reward)}까지 ${left}번 남았어!`:`${left}번 더 하면 목표 달성!`}</p></div></div>`}).join('')}</div>`:''}
-  <div class="panel"><div class="mHead"><h2>📋 오늘의 미션</h2><span class="tag">${nDone} / ${ms.length} 완료</span></div>
+  <div class="panel"><div class="mHead"><h2>📋 오늘의 미션</h2><div class="row">${focusMinutes(d)?`<span class="tag">⏱️ 오늘 집중 ${focusMinutes(d)}분</span>`:''}<span class="tag">${nDone} / ${ms.length} 완료</span></div></div>
   ${ms.length?`${gm.map(m=>missionRow(m,done[m.key])).join('')}${hw.map(m=>missionRow(m,done[m.key])).join('')}${waitParent>1?`<button class="btn bulk" data-act="bulkParent">🔐 어른이 한꺼번에 확인하기</button>`:''}${S.bonus[d]?`<p class="note">⭐ 오늘 미션을 모두 끝내서 보너스 스티커를 받았어요!</p>`:''}`:`<div class="empty">오늘 미션이 아직 없어요.<br>아빠랑 같이 정해 볼까?</div>`}
   </div>
  </section>
@@ -698,6 +732,7 @@ function pGoal(){const L=S.goals.filter(g=>!g.archived);return `<div class="pane
 function pRec(){const d=UI.recDate||dkey(),R=Object.entries(S.done[d]||{}),wk=wkey();return `<div class="panel"><div class="row sp"><h2>미션 기록</h2><input type="date" data-ui="recDate" value="${d}" aria-label="날짜"></div>
  ${R.length?R.map(([k,r])=>`<div class="pRow">${r.photo?`<img class="thumb" data-photo="${esc(r.photo)}" data-act="photoView" alt="인증 사진">`:''}<span class="grow">${esc(r.title||k)}<small>${r.by==='photo'?'📷 사진 인증':'🔐 어른 확인'} · ${fmtTime(r.at)}</small></span><button class="btn sm" data-act="undo" data-d="${d}" data-key="${esc(k)}">완료 취소</button></div>`).join(''):'<div class="empty">이 날짜에 끝낸 미션이 없어요.</div>'}
  ${S.bonus[d]?'<p class="note">⭐ 이날은 미션을 모두 끝내서 보너스를 받았어요.</p>':''}</div>
+ <div class="panel"><h2>⏱️ 집중 기록</h2>${(()=>{const fl=(S.focusLog||[]).filter(l=>dkey(new Date(l.at))===d);return fl.length?`<p class="note">이날 집중한 시간 모두 ${focusMinutes(d)}분</p>`+fl.map(l=>`<div class="pRow"><span class="grow">${esc(l.title)}<small>${fmtTime(l.at)} · ${l.mins}분 타이머 · ${l.done?'끝까지 집중':`${Math.floor((l.secs||0)/60)}분 하고 그만`}</small></span></div>`).join(''):'<div class="empty">이 날짜에 집중 타이머 기록이 없어요.</div>'})()}</div>
  <div class="panel"><h2>질문 기록</h2><p class="note">생각봇과 나눈 대화를 모두 볼 수 있어요.</p>${S.convos.slice(0,50).map(c=>`<button class="pRow link" data-act="convoView" data-id="${c.id}"><span class="grow">${esc(firstQ(c))}<small>${fmtDate(c.at)} ${fmtTime(c.at)} · ${STATUS[c.status]||''} · 주고받은 말 ${c.messages.length}개</small></span><span>›</span></button>`).join('')||'<div class="empty">아직 질문이 없어요.</div>'}</div>
  <div class="panel"><h2>퀴즈</h2>${Object.values(S.quizzes).sort((a,b)=>b.at-a.at).slice(0,8).map(q=>`<div class="pRow"><span class="grow">${wLabel(q.wk)}<small>${q.done?`${q.score} / ${q.items.length} 맞힘`:`푸는 중 (${q.idx+1}번째 문제)`}</small></span></div>`).join('')||'<p class="note">아직 푼 퀴즈가 없어요.</p>'}
  ${S.quizzes[wk]?`<button class="btn sm" data-act="quizReset">이번 주 퀴즈 새로 만들게 하기</button>`:''}</div>
@@ -744,6 +779,41 @@ function render(){
  else v.innerHTML=({today:renderToday,dex:renderDex,quiz:renderQuiz,hangar:renderHangar})[TAB]();
  hydrate(v)}
 
+/* ---------- 집중 타이머 ----------
+   미니카가 트랙을 한 바퀴 돌면 끝. 남은 시간은 끝나는 시각을 기준으로 계산해서,
+   앱을 잠깐 나갔다 와도 시간이 맞게 흐른다. 타이머 자체로는 스티커를 주지 않고, 끝나면 인증으로 이어진다. */
+const FOCUS_MINS=[10,15,20,30];
+const FOCUS_MSG=['지금 아주 잘하고 있어!','한 문제씩 차근차근 해 보자','로봇이 옆에서 응원하고 있어 🤖','딴생각이 나면 숨 한 번 크게 쉬고 다시!','손이 바쁘게 움직이고 있네, 멋져!','자동차가 열심히 달리고 있어 🚗','집중하는 모습이 정말 멋져!','끝나면 인증하고 스티커 받자 ⭐'];
+const RC=2*Math.PI*118;
+let fTimer=null,FV=null,WL=null,fStopArm=null;
+const mmss=ms=>{const t=Math.ceil(ms/1000);return `${pad(Math.floor(t/60))}:${pad(t%60)}`};
+const fLeft=F=>F.paused?F.left:Math.max(0,F.endAt-Date.now());
+async function wake(on){try{if(on){if('wakeLock' in navigator&&!WL){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>{WL=null})}}else if(WL){const w=WL;WL=null;await w.release()}}catch(e){WL=null}}
+function focusMinutes(d){let t=0;for(const l of S.focusLog||[])if(dkey(new Date(l.at))===d)t+=l.secs||0;return Math.floor(t/60)}
+function fLog(F,done,secs){S.focusLog=S.focusLog||[];S.focusLog.unshift({key:F.key,title:F.title,mins:F.mins,secs,done,at:Date.now()});if(S.focusLog.length>400)S.focusLog.length=400}
+function focusShow(html,cls){const f=$('#focus');f.className='focus'+(cls?' '+cls:'');f.innerHTML=html}
+function focusHide(){const f=$('#focus');f.className='focus hidden';f.innerHTML='';clearInterval(fTimer);fTimer=null;FV=null;wake(false)}
+function carG(){const wh=x=>`<g transform="translate(${x} 7)"><g class="wheel"><circle r="6.5" fill="#2A2F45" stroke="#1B2340" stroke-width="2"/><path d="M-4 0h8M0 -4v8" stroke="#C9D2E6" stroke-width="2"/></g></g>`;return `<g id="fCar"><g transform="translate(150 32)"><rect x="-24" y="-11" width="48" height="17" rx="7" fill="#FF4D3D" stroke="#1B2340" stroke-width="2.5"/><path d="M-11 -11 L-6 -20 L9 -20 L14 -11Z" fill="#CFE3FF" stroke="#1B2340" stroke-width="2.2"/><rect x="18" y="-7" width="5" height="4" rx="1.5" fill="#FFE14D"/>${wh(-13)}${wh(13)}</g></g>`}
+function flagG(){let r='<rect x="145" y="14" width="10" height="36" fill="#fff" stroke="#1B2340" stroke-width="1.5"/>';for(let y=0;y<6;y++)for(let x=0;x<2;x++)if((x+y)%2===0)r+=`<rect x="${145+x*5}" y="${14+y*6}" width="5" height="6" fill="#1B2340"/>`;return r}
+function focusPickHTML(){const last=S.settings.focusMins||15;return `<div class="fTop"><span class="tag">⏱️ 집중 타이머</span><h1>${esc(FV.title)}</h1><p class="fLead">몇 분 동안 집중할까?</p></div>
+<div class="fOpts">${FOCUS_MINS.map(n=>`<button class="fOpt${n===last?' on':''}" data-act="focusStart" data-min="${n}"><b>${n}</b>분</button>`).join('')}</div>
+<p class="fLead">자동차가 트랙을 한 바퀴 돌면 끝! 다 끝나면 인증하고 스티커를 받자.</p><button class="btn big" data-act="focusClose">돌아가기</button>`}
+function focusRunHTML(F){return `<div class="fTop"><span class="tag">⏱️ ${F.mins}분 집중</span><h1>${esc(F.title)}</h1></div>
+<div class="fStage"><svg viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="118" fill="none" stroke="#2B3554" stroke-width="36"/><circle cx="150" cy="150" r="118" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="9 11" opacity=".55"/><circle id="fArc" cx="150" cy="150" r="118" fill="none" stroke="#FFC83D" stroke-width="36" stroke-dasharray="${RC.toFixed(1)}" stroke-dashoffset="${RC.toFixed(1)}" transform="rotate(-90 150 150)" opacity=".9"/>${flagG()}${carG()}</svg><div class="fCenter"><div class="fTime" id="fTime" role="timer">${mmss(fLeft(F))}</div><div class="fSub" id="fSub">${F.paused?'멈춤':'남은 시간'}</div></div></div>
+<div class="fBot">${botAvatar(84)}<div class="fBubble" id="fBubble" aria-live="polite"></div></div>
+<div class="fCtl"><button class="btn y big" data-act="focusPause" id="fPause">${F.paused?'▶ 다시 시작':'⏸ 잠깐 쉬기'}</button><button class="btn big" data-act="focusStop" id="fStop">그만할래</button></div>`}
+function focusDoneHTML(){const d=dkey(),m=todayMissions(d).find(x=>x.key===FV.key),open=!!m&&!(S.done[d]&&S.done[d][m.key]),a=[];if(open&&m.proof!=='parent')a.push(`<button class="btn y big" data-act="focusProofPhoto">📷 사진으로 인증</button>`);if(open&&m.proof!=='photo')a.push(`<button class="btn big" data-act="focusProofParent">🔐 어른 확인</button>`);
+ return `<div class="fTop"><div class="bigIcon">🏁</div><h1>집중 완료!</h1><p class="fLead">${FV.mins}분 동안 「${esc(FV.title)}」에 집중했어. 정말 멋져!</p></div><div class="fDoneArt">${botAvatar(110)}</div>${open?'<p class="fLead">이제 인증하고 스티커를 받자!</p>':''}<div class="fCtl">${a.join('')}<button class="btn big" data-act="focusClose">${open?'나중에 할래':'닫기'}</button></div>`}
+function fSay(t){const b=$('#fBubble');if(!b)return;if(S.focus)S.focus.lastMsg=Date.now();b.textContent=t;b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop')}
+function fTick(){const F=S.focus;if(!F||!FV||FV.mode!=='run')return;const t=$('#fTime');if(!t)return;const total=F.mins*60000,left=fLeft(F),frac=Math.min(1,1-left/total);
+ t.textContent=mmss(left);$('#fArc').style.strokeDashoffset=(RC*(1-frac)).toFixed(1);$('#fCar').style.transform=`rotate(${(360*frac).toFixed(2)}deg)`;
+ if(left<=0)return focusFinish();if(F.paused)return;const said=F.said||(F.said={});
+ if(!said.half&&frac>=.5){said.half=1;fSay('벌써 반이나 왔어! 🏁')}
+ else if(!said.last&&left<=60000){said.last=1;fSay('마지막 1분! 끝까지 달려! 💨')}
+ else if(Date.now()-(F.lastMsg||0)>150000)fSay(FOCUS_MSG[Math.floor(Math.random()*FOCUS_MSG.length)])}
+function focusRun(msg){const F=S.focus;if(!F)return;FV={mode:'run',key:F.key,title:F.title};focusShow(focusRunHTML(F),F.paused?'paused':'');clearInterval(fTimer);fTimer=setInterval(fTick,500);fTick();if(!S.focus)return;fSay(msg||(F.paused?'잠깐 쉬는 중이야. 준비되면 ▶ 다시 시작!':'다시 왔구나! 계속 달려 보자 🚗'));if(!F.paused)wake(true)}
+function focusFinish(){const F=S.focus;if(!F)return;clearInterval(fTimer);fTimer=null;fLog(F,true,F.mins*60);S.focus=null;save();wake(false);FV={mode:'done',key:F.key,title:F.title,mins:F.mins};focusShow(focusDoneHTML());SND.goal();confetti(90);render()}
+
 /* ---------- 버튼 동작 ---------- */
 const ACT={
  lock(){if(PARENT){PARENT=false;UI.goalEdit=null;UI.delArm=null;UI.resetArm=false;$('#view').innerHTML='';render();return}const go=()=>{PARENT=true;PTAB=PTAB||'hw';render();window.scrollTo(0,0)};if(!S.settings.pin)newPin(null,()=>{PTAB='set';go()});else requirePin('부모 비밀번호',go)},
@@ -757,6 +827,13 @@ const ACT={
  pinDel(){if(!PIN)return;PIN.v=PIN.v.slice(0,-1);pinRefresh()},
  pinCancel(){closeModal()},
  celeOk(){closeModal()},
+ focusOpen(el){const m=todayMissions().find(x=>x.key===el.dataset.key);if(!m)return;ac();unlockSpeech();FV={mode:'pick',key:m.key,title:m.title};focusShow(focusPickHTML())},
+ focusStart(el){if(!FV)return;const mins=+el.dataset.min,now=Date.now();S.settings.focusMins=mins;S.focus={key:FV.key,title:FV.title,mins,start:now,endAt:now+mins*60000,paused:false,left:0,said:{},lastMsg:now};save();focusRun(`${callName(S.settings.childName)}, 집중 모드 출발! 🚗`)},
+ focusPause(){const F=S.focus;if(!F)return;if(F.paused){F.endAt=Date.now()+F.left;F.paused=false;$('#focus').classList.remove('paused');wake(true);fSay('다시 출발! 🚗')}else{F.left=fLeft(F);F.paused=true;$('#focus').classList.add('paused');wake(false);fSay('잠깐 쉬는 중이야. 준비되면 ▶ 다시 시작!')}save();$('#fPause').textContent=F.paused?'▶ 다시 시작':'⏸ 잠깐 쉬기';$('#fSub').textContent=F.paused?'멈춤':'남은 시간'},
+ focusStop(){const F=S.focus;if(!F)return;if(!fStopArm){$('#fStop').textContent='정말 그만할까? 한 번 더';fStopArm=setTimeout(()=>{fStopArm=null;const b=$('#fStop');if(b)b.textContent='그만할래'},3000);return}clearTimeout(fStopArm);fStopArm=null;fLog(F,false,Math.round((F.mins*60000-fLeft(F))/1000));S.focus=null;save();focusHide();render();toast('괜찮아! 다음엔 끝까지 해 보자')},
+ focusClose(){focusHide()},
+ focusProofPhoto(){const k=FV&&FV.key;focusHide();if(!k)return;filePurpose={kind:'proof',key:k};$('#fileCam').click()},
+ focusProofParent(){const k=FV&&FV.key;focusHide();if(k)requirePin('어른 확인 (부모 비밀번호)',()=>complete(k,'parent'))},
  celeRobotOk(el){const r=S.built[+el.dataset.i],v=($('#rName')||{}).value;if(r&&v&&v.trim())r.name=v.trim().slice(0,14);save();closeModal();render()},
  modalClose(){closeModal()},
  photoView(el){openModal(`<img class="bigImg" data-photo="${esc(el.dataset.photo)}" alt="사진"><div class="row" style="justify-content:center;margin-top:12px"><button class="btn y" data-act="modalClose">닫기</button></div>`)},
@@ -843,11 +920,11 @@ for(const id of['fileCam','filePick'])$('#'+id).addEventListener('change',async 
   else if(p.kind==='goalPhoto'){const c=await compress(files[0],800,.8);UI.goalPhoto=await putPhoto(c.data,'gift');render()}}
  catch(err){toast(err.message||'사진을 처리하지 못했어요')}});
 $('#fileJson').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{await importFile(f)}catch(err){toast(err.message||'파일을 읽지 못했어요')}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();else if(!PARENT&&TAB==='today'&&!modalOpen())render()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){flush();return}if(S.focus&&FV&&FV.mode==='run'){fTick();if(S.focus&&!S.focus.paused)wake(true)}if(!PARENT&&TAB==='today'&&!modalOpen())render()});
 window.addEventListener('pagehide',flush);
 
 /* ---------- 시작 ---------- */
-load().then(()=>{if(S.activeConvo&&!curConvo())S.activeConvo=null;render()});
+load().then(()=>{if(S.activeConvo&&!curConvo())S.activeConvo=null;render();if(S.focus)focusRun()});
 }
 </script>
 </body>
