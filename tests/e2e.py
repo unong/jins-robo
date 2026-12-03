@@ -23,6 +23,10 @@ async def handle(route):
         t='여기 퀴즈야!\n'+json.dumps(items,ensure_ascii=False)
     elif '그만하기로' in system:
         t=json.dumps({'topic':'달의 모양','summary':'달은 햇빛을 받는 부분이 날마다 달라 보여서 모양이 바뀌어 보여요.','kind':'과학','example':'','closing':'괜찮아! 달은 햇빛을 받는 부분이 달라져서 모양이 바뀌어 보이는 거야. 퀴즈에서 또 만나자!'},ensure_ascii=False)
+    elif '알아냈어요" 버튼' in system:
+        tr=body['messages'][0]['content'][-1]['text']
+        ok='우연' in tr
+        t=json.dumps({'understood':ok,'topic':'공교롭다' if '공교' in tr else '달의 모양','summary':'생각하지 못했는데 우연히 딱 겹친다는 뜻이에요.' if '공교' in tr else '햇빛 받는 부분이 달라 보여서 모양이 바뀌어 보여요.','kind':'낱말' if '공교' in tr else '과학','example':'','reply':'우연히 겹친다는 걸 네 말로 잘 설명했어!' if ok else '괜찮아! 정답은 햇빛 받는 부분이 달라 보이기 때문이야. 퀴즈에서 또 만나자!'},ensure_ascii=False)
     elif '연결 확인' in json.dumps(body['messages'],ensure_ascii=False):
         t='연결 성공!'
     else:
@@ -136,9 +140,9 @@ async def main():
             if i>0: await page.click('#msgs [data-act=newQ]')
             await page.fill('#askInput', q); await page.click('.composer .send')
             await page.wait_for_selector('#quick [data-act=quick]')
-            await page.click('#quick [data-act=quick] >> nth=0'); await page.wait_for_selector('#quick [data-act=think]')
+            await page.click('#quick [data-act=quick] >> nth=0'); await page.wait_for_selector('#quick [data-act=finish]')
             if i==0: await page.screenshot(path=f'{OUT}/11_ask_convo.png')
-            await page.click('#quick [data-act=think]')
+            await page.fill('#askInput','내 생각에는 ')
             await page.type('#askInput','우연히 겹친 거야'); await page.press('#askInput','Enter')
             await page.wait_for_timeout(500)
             if i==0: await page.screenshot(path=f'{OUT}/12_cele_card.png')
@@ -152,6 +156,22 @@ async def main():
         v2=await page.input_value('#askInput'); await page.wait_for_timeout(500); v3=await page.input_value('#askInput')
         print('mic listening text:', repr(v1), 'hint shown:', hint, '| after stop stable:', v2==v3, 'btn:', await page.inner_text('#micBtn'))
         await page.fill('#askInput','')
+        # ✅ 알아냈어요: 설명을 쓰고 누르면 스스로 알아냄
+        await page.fill('#askInput', "'공교롭다'가 무슨 뜻이야?"); await page.click('.composer .send')
+        await page.wait_for_selector('#quick [data-act=finish]')
+        await page.fill('#askInput','우연히 딱 겹친 거야'); await page.click('#quick [data-act=finish]')
+        await page.wait_for_timeout(700); fin1=await page.locator('#msgs .endBan.good').count()
+        await page.screenshot(path=f'{OUT}/13c_finish_learned.png')
+        await close_celes(page)
+        # 설명 없이 바로 누르면 같이 알아봄으로 끝남
+        await page.click('#msgs [data-act=newQ]')
+        await page.fill('#askInput', '달은 왜 모양이 바뀌어?'); await page.click('.composer .send')
+        await page.wait_for_selector('#quick [data-act=finish]')
+        await page.click('#quick [data-act=finish]'); await page.wait_for_timeout(700)
+        fin2=await page.locator('#msgs .endBan:not(.good)').count()
+        print('finish with explanation -> learned:', fin1==1, '| finish without -> stopped:', fin2==1)
+        await close_celes(page)
+        await page.click('#msgs [data-act=newQ]')
         # photo question + quit
         async with page.expect_file_chooser() as fc:
             await page.click('.composer [data-act=askPhoto]')
@@ -194,6 +214,12 @@ async def main():
         st=int(await page.inner_text('#stickerCount'))
         print('stickers now', st)
         await page.screenshot(path=f'{OUT}/21_parent_rec.png', full_page=True)
+        await page.click('[data-act=convoView]:has-text("달은 왜")')
+        await page.screenshot(path=f'{OUT}/21b_approve.png')
+        await page.click('#modal [data-act=approveCard]'); await page.wait_for_timeout(400)
+        await close_celes(page,3)
+        print('after approve:', await page.locator('[data-act=convoView]:has-text("달은 왜") small').inner_text())
+        st=int(await page.inner_text('#stickerCount'))
         for _ in range(max(0,12-st)):
             await page.click('[data-act=stAdj][data-n="1"]'); await page.wait_for_timeout(80)
             await close_celes(page,3)
