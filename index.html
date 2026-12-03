@@ -231,8 +231,8 @@ svg.car{width:100%;max-width:220px;margin:0 auto}
 .chat .u{background:#FFF3C9;margin-left:12%}.chat .a{background:#fff;margin-right:12%}
 .cf{position:fixed;top:-24px;z-index:70;width:12px;height:18px;border-radius:3px;animation:fall linear forwards;pointer-events:none}
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
-#toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top));transform:translate(-50%,-150%);z-index:80;background:var(--ink);color:#fff;font-family:Jua,sans-serif;font-size:20px;padding:10px 22px;border-radius:999px;transition:transform .3s;max-width:90vw;text-align:center}
-#toast.on{transform:translate(-50%,0)}
+#toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top));transform:translate(-50%,-24px);opacity:0;visibility:hidden;pointer-events:none;z-index:80;background:var(--ink);color:#fff;font-family:Jua,sans-serif;font-size:20px;padding:10px 22px;border-radius:999px;transition:transform .3s,opacity .3s,visibility .3s;max-width:90vw;text-align:center}
+#toast.on{transform:translate(-50%,0);opacity:1;visibility:visible}
 
 /* 부모 모드 */
 .pHead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;color:#fff;margin:4px 0 8px}
